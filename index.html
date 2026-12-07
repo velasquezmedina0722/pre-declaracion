@@ -125,7 +125,7 @@ function calc(){
     tot+=t;if(imp<0)fav+=-imp;
     $("tag"+i).textContent=late?"Atrasado":"Vence el 15 de marzo de "+(+r.y+1);
     $("tag"+i).className="tag"+(late?" late":"");
-    const rows=[["Renta gravable",renta],[imp<0?"Impuesto a su favor":"Impuesto sobre la renta",Math.abs(imp)],["Seguro educativo",se]];
+    const rows=[["Renta gravable",renta],["Promedio mensual de renta gravable",r2(renta/12)],[imp<0?"Impuesto a su favor":"Impuesto sobre la renta",Math.abs(imp)],["Seguro educativo",se]];
     if(late)rows.push(["Multa por declarar tarde",multa],["Intereses ("+dias+" días)",intz]);
     $("res"+i).innerHTML=rows.map(x=>`<div${x[0].includes("favor")?' class="fav"':""}><span>${x[0]}</span><span>${m(x[1])}</span></div>`).join("")+`<div class="t"><span>A pagar por ${+r.y}</span><span>${m(t)}</span></div>`;
     out.push(`Año ${r.y}${late?" (atrasado)":""}: renta ${m(renta)}, impuesto ${imp<0?"a favor "+m(-imp):m(imp)}, seguro educativo ${m(se)}${late?", multa "+m(multa)+", intereses "+m(intz):""}. Total ${m(t)}.`);
