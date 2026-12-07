@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calcule su renta</title>
+<meta name="claude:search" content="Calculadora sencilla para que una persona natural en Panamá estime su impuesto sobre la renta y el seguro educativo, del año actual y de años atrasados con multa e intereses. Se escriben ingresos, gastos e impuesto retenido por año y el total se actualiza al instante. Parecido a un simulador de declaración de renta o una pre-declaración.">
+<style>
+/* VOICE: sobrio y claro, para cualquier persona, sin jerga.
+   IDEA: un formulario de una sola columna, un año por tarjeta, como una hoja de trabajo.
+   PICTURE: el total a pagar grande, fijo arriba de las tarjetas.
+   COLOUR and TYPE: blanco, tinta casi negra, azul oscuro #1F3864; Cambria y Calibri.
+   LAYOUT: columna central de 760px; tarjetas que se apilan; el detalle por año dentro de cada tarjeta. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#10141c);--ink:light-dark(#1a1a1a,#e8ebf1);--mut:light-dark(#595959,#a3acbb);--nav:light-dark(#1f3864,#9db7e6);--tint:light-dark(#eef2f8,#182132);--line:light-dark(#c9d3e3,#2c3850);--bad:light-dark(#a23b3b,#f0a0a0);--ok:light-dark(#2e6b34,#8fd19a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Calibri,Carlito,"Segoe UI",Arial,sans-serif;overflow-x:clip}
+h1,h2{font-family:Cambria,Caladea,Georgia,serif;color:var(--nav);margin:0;line-height:1.1}
+h1{font-size:clamp(30px,5vw,42px);text-wrap:balance}
+h2{font-size:22px}
+.wrap{max-width:760px;margin:auto;padding:28px 16px 56px}
+.lead{color:var(--mut);margin:8px 0 22px}
+.total{background:var(--nav);color:#fff;border-radius:8px;padding:20px 22px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 16px;align-items:end}
+.total .l{font-size:15px;opacity:.85}
+.total .v{font-family:Cambria,Georgia,serif;font-size:clamp(34px,6vw,48px);font-weight:bold;line-height:1;white-space:nowrap}
+.total .d{grid-column:1/-1;font-size:14px;opacity:.85}
+:root[data-theme=dark] .total,.total{color:light-dark(#fff,#10141c)}
+.card{border:1px solid var(--line);border-radius:8px;padding:16px 18px;margin-top:16px}
+.head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.head .tag{font-size:13px;padding:3px 10px;border-radius:20px;background:var(--tint);color:var(--nav);font-weight:bold}
+.head .tag.late{background:light-dark(#f8e5e5,#3a1d1d);color:var(--bad)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 14px;margin-top:12px}
+label{display:block;font-size:14px;color:var(--mut);margin-bottom:3px}
+input,select{font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink);width:100%;min-height:44px}
+input[type=number]{text-align:right}
+input:focus,select:focus,button:focus{outline:2px solid var(--nav);outline-offset:1px}
+.res{margin-top:14px;border-top:1px solid var(--line);padding-top:8px;font-size:15px}
+.res div{display:flex;justify-content:space-between;gap:12px;padding:2px 0}
+.res span:last-child{white-space:nowrap;font-variant-numeric:tabular-nums}
+.res .t{font-weight:bold;color:var(--nav);border-top:1px solid var(--line);margin-top:4px;padding-top:6px}
+.fav{color:var(--ok)}
+button{font:inherit;font-size:16px;min-height:44px;padding:8px 16px;border-radius:4px;border:1px solid var(--nav);background:var(--nav);color:var(--bg);cursor:pointer}
+button.alt{background:transparent;color:var(--nav)}
+.x{background:transparent;border:0;color:var(--bad);font-size:14px;min-height:36px;padding:4px 8px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+#msg{font-size:14px;color:var(--ok);min-height:20px;margin-top:6px}
+.note{font-size:14px;color:var(--mut);margin-top:22px}
+.note p{margin:6px 0}
+@media(max-width:520px){.grid{grid-template-columns:minmax(0,1fr)}.total{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <h1>Calcule su impuesto sobre la renta</h1>
+  <p class="lead">Para personas naturales en Panamá. Escriba lo que ganó y gastó en cada año que necesita declarar. Si tiene años atrasados, agréguelos: se suma la multa y los intereses.</p>
+
+  <section class="total" aria-live="polite">
+    <div class="l" id="tl">Total estimado a pagar</div>
+    <div class="v" id="tv"></div>
+    <div class="d" id="td"></div>
+  </section>
+
+  <div id="years"></div>
+
+  <div class="bar">
+    <button id="bAdd" class="alt">+ Agregar un año</button>
+    <button id="bCopy">Copiar resultado</button>
+  </div>
+  <div id="msg"></div>
+
+  <section class="card" id="send">
+    <h2>Enviar mi pre-declaración al contador</h2>
+    <p style="margin:6px 0 0;color:var(--mut);font-size:15px">Sus datos y los montos de arriba llegan solo al Lic. Osmar Velásquez, CPA, para revisarlos y contactarle.</p>
+    <div class="grid">
+      <div><label for="cNom">Nombre completo</label><input id="cNom" autocomplete="name"></div>
+      <div><label for="cCed">Cédula o pasaporte</label><input id="cCed"></div>
+      <div><label for="cTel">Teléfono o WhatsApp</label><input id="cTel" type="tel" autocomplete="tel"></div>
+      <div><label for="cMail">Correo</label><input id="cMail" type="email" autocomplete="email"></div>
+    </div>
+    <div style="margin-top:10px"><label for="cNota">Comentario (opcional)</label><input id="cNota" placeholder="Por ejemplo: trabajo por cuenta propia desde 2022"></div>
+    <div class="bar"><button id="bSend">Enviar al contador</button><a id="wa" href="https://wa.me/50765692005" style="display:inline-flex;align-items:center;min-height:44px;color:var(--nav)">o escribir por WhatsApp: 6569-2005</a></div>
+    <div id="smsg" style="font-size:15px;margin-top:6px"></div>
+  </section>
+
+  <div class="note">
+    <p><strong>Cómo se calcula.</strong> Renta = salario + otros ingresos − gastos. Impuesto: 0 % hasta B/.11,000; 15 % de B/.11,000 a B/.50,000; 25 % por encima. Seguro educativo de 2.75 % sobre la ganancia por cuenta propia. Si el año ya venció (15 de marzo del año siguiente), se suma una multa de B/.100 e intereses del 10 % anual.</p>
+    <p>Es solo un estimado y no reemplaza la declaración. Para presentarla en e-Tax 2.0 consulte a un contador público autorizado.</p>
+    <p>Lic. Osmar Velásquez, Contador Público Autorizado.</p>
+  </div>
+</main>
+
+<script>
+{
+const P={t1:11000,t2:50000,r1:.15,r2:.25,se:.0275,multa:100,interes:.10};
+const $=id=>document.getElementById(id);
+const m=n=>"B/. "+(n+0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+const r2=n=>Math.round(n*100)/100;
+const now=new Date(),today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+const lastYear=now.getFullYear();
+const F=[["sal","Salario del año","Solo si es asalariado. Si no, déjelo vacío"],["otr","Ingresos por cuenta propia","Negocio, profesión, servicios, alquileres"],["gas","Gastos","Del negocio, hipoteca, médicos, educación"],["ret","Impuesto que ya le retuvieron","Solo si es asalariado. Si no, déjelo vacío"]];
+let Y=[{y:lastYear,sal:0,otr:0,gas:0,ret:0}];
+try{const s=JSON.parse(localStorage.getItem("calc-renta-v2"));if(Array.isArray(s)&&s.length)Y=s}catch(e){}
+const save=()=>{try{localStorage.setItem("calc-renta-v2",JSON.stringify(Y))}catch(e){}};
+const isr=x=>x<=P.t1?0:x<=P.t2?(x-P.t1)*P.r1:(P.t2-P.t1)*P.r1+(x-P.t2)*P.r2;
+function render(){
+  Y.sort((a,b)=>b.y-a.y);
+  $("years").innerHTML=Y.map((r,i)=>`<section class="card"><div class="head"><h2>Año ${+r.y}</h2><span class="tag" id="tag${i}"></span>${Y.length>1?`<button class="x" data-del="${i}">Quitar</button>`:""}</div>
+   <div class="grid"><div><label for="y${i}">Año</label><select id="y${i}" data-i="${i}" data-k="y">${Array.from({length:9},(_,k)=>lastYear-k).map(a=>`<option ${a==r.y?"selected":""}>${a}</option>`).join("")}</select></div>
+   ${F.map(f=>`<div><label for="${f[0]}${i}">${f[1]}<br><small>${f[2]}</small></label><input id="${f[0]}${i}" data-i="${i}" data-k="${f[0]}" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0" value="${+r[f[0]]||""}"></div>`).join("")}</div>
+   <div class="res" id="res${i}"></div></section>`).join("");
+  calc();
+}
+let out=[];
+function calc(){
+  let tot=0,fav=0;out=[];
+  Y.forEach((r,i)=>{
+    const renta=Math.max(0,(+r.sal||0)+(+r.otr||0)-(+r.gas||0));
+    const imp=r2(isr(renta)-(+r.ret||0));
+    const se=r2(Math.max(0,(+r.otr||0)-(+r.gas||0))*P.se);
+    const venc=new Date(+r.y+1,2,15),late=today>venc;
+    const dias=late?Math.round((today-venc)/864e5):0;
+    const multa=late?P.multa:0;
+    const intz=r2(Math.max(0,imp)+se>0?(Math.max(0,imp)+se)*P.interes*dias/365:0);
+    const t=r2(Math.max(0,imp)+se+multa+intz);
+    tot+=t;if(imp<0)fav+=-imp;
+    $("tag"+i).textContent=late?"Atrasado":"Vence el 15 de marzo de "+(+r.y+1);
+    $("tag"+i).className="tag"+(late?" late":"");
+    const rows=[["Renta gravable",renta],[imp<0?"Impuesto a su favor":"Impuesto sobre la renta",Math.abs(imp)],["Seguro educativo",se]];
+    if(late)rows.push(["Multa por declarar tarde",multa],["Intereses ("+dias+" días)",intz]);
+    $("res"+i).innerHTML=rows.map(x=>`<div${x[0].includes("favor")?' class="fav"':""}><span>${x[0]}</span><span>${m(x[1])}</span></div>`).join("")+`<div class="t"><span>A pagar por ${+r.y}</span><span>${m(t)}</span></div>`;
+    out.push(`Año ${r.y}${late?" (atrasado)":""}: renta ${m(renta)}, impuesto ${imp<0?"a favor "+m(-imp):m(imp)}, seguro educativo ${m(se)}${late?", multa "+m(multa)+", intereses "+m(intz):""}. Total ${m(t)}.`);
+  });
+  $("tv").textContent=m(r2(tot));
+  $("tl").textContent=Y.length>1?"Total estimado a pagar ("+Y.length+" años)":"Total estimado a pagar";
+  $("td").textContent=fav>0?"Además tiene "+m(r2(fav))+" de impuesto a su favor que puede solicitar.":"Estimado al "+today.toLocaleDateString("es-PA",{day:"numeric",month:"long",year:"numeric"})+".";
+  save();
+}
+$("years").addEventListener("input",e=>{const t=e.target,i=t.dataset.i;if(i===undefined)return;Y[i][t.dataset.k]=parseFloat(t.value)||0;if(t.dataset.k==="y")render();else calc()});
+$("years").addEventListener("click",e=>{const d=e.target.dataset.del;if(d===undefined)return;Y.splice(+d,1);render()});
+$("bAdd").addEventListener("click",()=>{const used=Y.map(r=>+r.y);let y=lastYear;while(used.includes(y)&&y>lastYear-8)y--;Y.push({y,sal:0,otr:0,gas:0,ret:0});render()});
+$("bCopy").addEventListener("click",async()=>{const t=["Cálculo estimado del impuesto sobre la renta",...out,"",$("tl").textContent+": "+$("tv").textContent,$("td").textContent,"Es un estimado; no reemplaza la declaración."].join("\n");
+  try{await navigator.clipboard.writeText(t);say("Resultado copiado.")}catch(e){say("No se pudo copiar en este visor.")}});
+const sm=s=>{$("smsg").textContent=s};
+$("bSend").addEventListener("click",async()=>{
+  const d={nombre:$("cNom").value.trim(),cedula:$("cCed").value.trim(),telefono:$("cTel").value.trim(),correo:$("cMail").value.trim(),comentario:$("cNota").value.trim()};
+  if(!d.nombre||!(d.telefono||d.correo))return sm("Escriba su nombre y un teléfono o correo para poder contactarle.");
+  $("bSend").disabled=true;sm("Enviando…");
+  try{
+    const K="sb_publishable_6sqbPKkM9Izb3KmYQ6JwQA_KCXr9a9O";
+    const r=await fetch("https://mhtxvdngkotgltbgzjop.supabase.co/rest/v1/predeclaraciones",{method:"POST",headers:{"apikey":K,"Content-Type":"application/json","Prefer":"return=minimal"},
+      body:JSON.stringify(Object.assign(d,{anios:Y.map(r=>({anio:+r.y,salario:+r.sal||0,otros:+r.otr||0,gastos:+r.gas||0,retenido:+r.ret||0})),resumen:out.join("\n"),total:$("tv").textContent}))});
+    if(!r.ok)throw new Error("http "+r.status);
+    sm("Listo. Su pre-declaración fue enviada; el contador le contactará.");
+  }catch(e){
+    let t=["Pre-declaración de renta",d.nombre+" · "+d.cedula+" · "+d.telefono+" · "+d.correo,d.comentario,...out,$("tl").textContent+": "+$("tv").textContent].join("\n");
+    try{await navigator.clipboard.writeText(t);sm("No se pudo enviar desde aquí. Copiamos su resultado: péguelo en WhatsApp al 6569-2005.")}catch(_){sm("No se pudo enviar desde aquí. Use «Copiar resultado» y envíelo por WhatsApp al 6569-2005.")}
+  }finally{$("bSend").disabled=false}
+});
+let tm;function say(s){$("msg").textContent=s;clearTimeout(tm);tm=setTimeout(()=>$("msg").textContent="",4000)}
+render();
+}
+</script>
+</body>
+</html>
